@@ -1,39 +1,84 @@
 # switch-recomp-kit (`nxport`)
 
-Toolkit CLI untuk mempercepat porting game **Nintendo Switch (AArch64)** ke **Android (NCE / ARM64)** maupun **PC / Static Recompilation** berbasis arsitektur [SwitchGamesRecomp](https://github.com/EkoSaputro14/dnfduel-android).
+> [!NOTE]
+> Zero-dependency Python 3.10+ CLI toolkit to accelerate porting **Nintendo Switch (AArch64)** games to **Android (NCE / ARM64)** and **PC / Static Recompilation**, built around the [`dnfduel-android` / SwitchGamesRecomp](https://github.com/EkoSaputro14/dnfduel-android) runtime.
+>
+> **Legal Notice**: Contains **no Nintendo Switch games, copyrighted binaries, or console decryption keys**. You must provide your own game dumps and `prod.keys` (`title.keys` if required).
 
-## Fitur Utama (`nxport`)
+---
 
-| Perintah | Fungsi |
+## Command Reference (`nxport`)
+
+| Command | Purpose |
 |---|---|
-| `nxport env` | Mengecek kesiapan Android SDK, NDK, Build Tools, JDK, Vulkan headers, CMake/Ninja, `nxunpack`, `libspirvharness.so`, dan `adb`. |
-| `nxport probe <target>` | Menganalisis `exefs/`, `NSO0`, atau langsung `.nsp`/`.xci` (otomatis membongkar ExeFS pakai `prod.keys`): mendeteksi Title ID, Build ID, Engine, GPU API, serta celah `NX_HLE` & service IPC. |
-| `nxport unpack <files>` | Mendekripsi dan mengekstrak `.nsp`/`.xci`/Update/DLC (`--mode exefs`, `--mode update`, `--mode dlc`, atau `--mode full`) langsung dari PC. |
-| `nxport new <slug>` | Men-generate proyek port baru (`game.cpp` UEFI/UE4 atau Generic POSIX bridge, Launcher Android lengkap + DLC/Mods/Grafis UI, JNI Importer, `AndroidManifest.xml`, `CMakeLists.txt` generik, dan GitHub Actions CI workflow). Bisa standalone (`--output`) maupun multi-game (`--workspace`). |
-| `nxport build <dir>` | Hybrid APK builder (`--mode nce` default atau `--mode recomp`), otomatis compile native libs, Java/DEX, signing keystore, dan `--install` via ADB. |
-| `nxport recomp <exefs> <out>` | Menjalankan static AArch64 -> C++ recompiler (`recomp/`) pada `main` & `sdk` beserta ringkasan coverage `report.txt`. |
-| `nxport doctor [dir]` | Diagnostik otomatis dari `adb` atau `nx.log` offline: celah IPC, missing files, crash stack + disassembly otomatis via `llvm-mc`, statistik FPS/NVN, dan audit resolusi `trace_draws`. |
+| `nxport env` | Checks readiness of Android SDK, NDK, Build Tools, JDK, Vulkan headers, CMake/Ninja, host C++ compiler, `nxunpack`, `libspirvharness.so`, `.NET`, and `adb`. |
+| `nxport probe <target>` | Analyzes `exefs/`, `NSO0` binaries, or `.nsp`/`.xci` containers (decrypting ExeFS with `prod.keys`): detects Title ID, Build ID, Engine (`ue4`, `unity`, `generic`), GPU API (`NVN` / OpenGL), and audits `NX_HLE` & IPC service coverage against the runtime. |
+| `nxport unpack <files>` | Decrypts and extracts `.nsp`/`.xci`/Update/DLC natively from PC (`--mode exefs`, `--mode update` BKTR overlay + Base dependency diagnostics, `--mode dlc`, or `--mode full`). |
+| `nxport new <slug>` | Scaffolds a complete standalone (`--output`) or multi-game (`--workspace`) port project (`game.cpp` UE4/Generic POSIX bridge, Android `Launcher.java` + DLC/Mods/Graphics UI, JNI Importer, `AndroidManifest.xml`, generic `CMakeLists.txt`, and GitHub Actions workflow). |
+| `nxport build <dir>` | Hybrid APK builder (`--mode nce` default or `--mode recomp`), compiling native libraries, Java/DEX, signing with keystore, and `--install` via ADB. |
+| `nxport recomp <exefs> <out>` | Runs the static AArch64 → C++ recompiler (`recomp/`) on `main` & `sdk` and writes coverage `report.txt`. |
+| `nxport doctor [dir]` | Diagnoses live ADB devices or offline `nx.log` files: missing `NX_HLE`/IPC stubs, missing assets, crash PC disassembly via `llvm-mc`, NVN/FPS metrics, and `trace_draws` resolution audits. |
 
-## Quickstart
+---
+
+## Installation
+
+1. Clone both this toolkit and the core runtime repository side-by-side (or point `NXPORT_RUNTIME_DIR` to the runtime path):
+   ```bash
+   git clone https://github.com/EkoSaputro14/dnfduel-android.git
+   git clone https://github.com/EkoSaputro14/switch-recomp-kit.git
+   cd switch-recomp-kit
+   ```
+2. Install into Python / PATH:
+   ```bash
+   # Editable install (recommended)
+   pip install -e .
+
+   # Or symlink the zero-dependency wrapper directly:
+   ln -sf "$(pwd)/bin/nxport" ~/.local/bin/nxport
+   ```
+3. Optionally configure `NXPORT_RUNTIME_DIR` if the runtime repo is not in a sibling `../dnfduel-android` directory:
+   ```bash
+   export NXPORT_RUNTIME_DIR=/path/to/dnfduel-android
+   ```
+
+---
+
+## End-to-End Porting Workflow
 
 ```bash
-# 1. Cek toolchain lokal
+# 1. Verify Android NDK, SDK, Vulkan headers, CMake/Ninja, ADB, and host C++ compiler
 nxport env
 
-# 2. Audit ExeFS & RomFS game Switch yang sudah diekstrak
-nxport probe /path/to/exefs --romfs /path/to/romfs --json probe.json
+# 2. Probe a Switch dump (.nsp/.xci) or extracted exefs/ + romfs/
+nxport probe /path/to/game.nsp --keys /path/to/prod.keys --json probe.json
 
-# 3. Buat repo port Android baru secara otomatis
+# 3. Unpack ExeFS, standalone Update overlay, DLCs, or merged full Base+Update
+nxport unpack /path/to/update.nsp --mode update --out ./out_update --keys /path/to/prod.keys
+nxport unpack /path/to/base.nsp /path/to/update.nsp --mode full --out ./out_full --keys /path/to/prod.keys
+
+# 4. Scaffold a new standalone Android port project
 nxport new mygame --title "My Switch Game" \
-  --exefs /path/to/exefs --romfs /path/to/romfs \
-  --output ~/proyek/mygame-android
+  --exefs /path/to/game.nsp --romfs ./out_full/romfs \
+  --keys /path/to/prod.keys --output ../mygame-android
 
-# 4. Build, sign, dan install APK ke HP via ADB
-nxport build ~/proyek/mygame-android --install
+# 5. Build, sign, and install NCE APK directly to a connected Android device
+nxport build ../mygame-android --mode nce --install
 
-# 5. Debug crash, stub IPC, FPS, dan resolusi render live via ADB
-nxport doctor ~/proyek/mygame-android --launch --trace-draws --screenshot screen.png
+# 6. Diagnose boot, IPC gaps, crash PCs, FPS, and draw targets live via ADB
+nxport doctor ../mygame-android --launch --trace-draws --screenshot screen.png
 ```
 
-## Lisensi
-MIT
+---
+
+## Running Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE). Built on the [SwitchGamesRecomp](https://github.com/BelmanteGu/SuperMarioWonderRecomp) architecture used in [dnfduel-android](https://github.com/EkoSaputro14/dnfduel-android).

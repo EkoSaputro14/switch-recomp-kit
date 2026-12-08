@@ -1,5 +1,5 @@
 // Host CLI unpacker for Switch NSP/XCI/Update/DLC using nxi (android/wonder/importer/nximport.cpp).
-// Usage: nxunpack --mode <exefs|dlc|full> --out <dir> [--title <hex>] <prod.keys> [title.keys] <file.nsp|xci>...
+// Usage: nxunpack --mode <exefs|update|dlc|full> --out <dir> [--title <hex>] <prod.keys> [title.keys] <file.nsp|xci>...
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
     }
 
     if (opt.out_dir.empty() || inputs.empty()) {
-        std::fprintf(stderr, "usage: nxunpack --mode <exefs|dlc|full> --out <dir> [--title <hex>] <prod.keys> [title.keys] <nsp|xci>...\n");
+        std::fprintf(stderr, "usage: nxunpack --mode <exefs|update|dlc|full> --out <dir> [--title <hex>] <prod.keys> [title.keys] <nsp|xci>...\n");
         for (auto& in : inputs) close(in.fd);
         return 2;
     }

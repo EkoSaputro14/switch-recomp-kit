@@ -1,5 +1,6 @@
 """Unit & integration tests for switch-recomp-kit (`nxport`)."""
 
+import os
 import sys
 import tempfile
 import unittest
@@ -73,9 +74,10 @@ class TestNxport(unittest.TestCase):
         self.assertNotIn("BaseDLC.ini", report)
 
     def test_probe_dnfduel_if_available(self):
-        main_bin = Path("/home/ekolepi/.gemini/antigravity-cli/brain/d860e828-8363-48ee-8f2b-ce3652dbb4ae/scratch/main.bin")
-        if not main_bin.is_file() or not DEFAULT_RUNTIME_DIR.is_dir():
-            self.skipTest("scratch main.bin or runtime dir unavailable")
+        env_bin = os.environ.get("NXPORT_TEST_MAIN_BIN")
+        if not env_bin or not Path(env_bin).is_file() or not DEFAULT_RUNTIME_DIR.is_dir():
+            self.skipTest("NXPORT_TEST_MAIN_BIN or runtime dir unavailable")
+        main_bin = Path(env_bin)
         rep = probe_target(main_bin, DEFAULT_RUNTIME_DIR)
         self.assertEqual(rep.engine, "ue4")
         self.assertIn("NVN", rep.graphics_apis)
