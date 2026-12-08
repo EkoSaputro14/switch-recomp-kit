@@ -7,6 +7,7 @@ import dataclasses
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import List, Optional
 
@@ -15,6 +16,7 @@ from .builder import build_android_apk, discover_toolchain, format_env_report, r
 from .doctor import run_doctor
 from .nso_inspect import format_probe_report, probe_target
 from .scaffold import scaffold_game
+from .unpack import unpack_containers
 
 
 def _runtime_from_args(val: Optional[str]) -> Path:
@@ -39,18 +41,32 @@ def build_parser() -> argparse.ArgumentParser:
     pe.add_argument("--runtime", help="Path to upstream runtime repo")
 
     # probe
-    pp = sub.add_parser("probe", help="Inspect NSO0/flat binary + main.npdm and analyze HLE/IPC gaps")
-    pp.add_argument("target", help="Path to exefs directory or main NSO/bin file")
+    pp = sub.add_parser("probe", help="Inspect NSO0/flat binary, main.npdm, or NSP/XCI and analyze HLE/IPC gaps")
+    pp.add_argument("target", help="Path to exefs dir, main NSO/bin file, or .nsp/.xci file")
     pp.add_argument("--romfs", help="Optional extracted romfs directory to detect engine sentinel/project name")
+    pp.add_argument("--keys", help="Path to prod.keys (auto-detected next to NSP/XCI if omitted)")
+    pp.add_argument("--title-keys", help="Optional path to title.keys")
     pp.add_argument("--runtime", help="Path to runtime repo (for NX_HLE & IPC service coverage check)")
     pp.add_argument("--json", dest="json_out", help="Write structured JSON report to file")
+
+    # unpack
+    pu = sub.add_parser("unpack", help="Decrypt and extract Switch .nsp/.xci/Update/DLC using prod.keys")
+    pu.add_argument("targets", nargs="+", help="One or more .nsp/.xci files or folders")
+    pu.add_argument("--out", required=True, help="Destination output directory")
+    pu.add_argument("--mode", choices=("exefs", "dlc", "full"), default="exefs")
+    pu.add_argument("--keys", help="Path to prod.keys (auto-detected next to NSP/XCI if omitted)")
+    pu.add_argument("--title-keys", help="Optional path to title.keys")
+    pu.add_argument("--title", help="Optional hex Title ID filter (e.g. 0100380017D3E000)")
+    pu.add_argument("--runtime", help="Path to runtime repo containing nximport")
 
     # new
     pn = sub.add_parser("new", help="Scaffold a new game port (standalone repo or workspace)")
     pn.add_argument("slug", help="Lowercase CMake/target identifier (e.g. mygame)")
     pn.add_argument("--title", required=True, help="Display name & Android /sdcard/<Title> data folder")
-    pn.add_argument("--exefs", help="Extracted exefs directory (auto-detects Title ID, Build ID, Engine)")
+    pn.add_argument("--exefs", help="Extracted exefs dir or .nsp/.xci file (auto-detects Title/Build ID/Engine)")
     pn.add_argument("--romfs", help="Extracted romfs directory (auto-detects sentinel path / UE4 project)")
+    pn.add_argument("--keys", help="Path to prod.keys when --exefs points to an .nsp/.xci")
+    pn.add_argument("--title-keys", help="Optional title.keys when --exefs points to an .nsp/.xci")
     pn.add_argument("--output", help="Create a standalone port repo at this directory")
     pn.add_argument("--workspace", help="Add games/<slug> inside an existing SwitchGamesRecomp workspace")
     pn.add_argument("--package", help="Android application package (default: io.github.<slug>recomp)")
@@ -110,17 +126,49 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         if args.cmd == "probe":
             rt = _runtime_from_args(args.runtime)
-            rep = probe_target(
-                Path(args.target).expanduser().resolve(),
-                rt,
-                romfs_dir=Path(args.romfs).expanduser().resolve() if args.romfs else None,
+            target_p = Path(args.target).expanduser().resolve()
+            romfs_p = Path(args.romfs).expanduser().resolve() if args.romfs else None
+            keys_p = Path(args.keys).expanduser().resolve() if args.keys else None
+            tkeys_p = Path(args.title_keys).expanduser().resolve() if args.title_keys else None
+
+            needs_unpack = (target_p.is_file() and target_p.suffix.lower() in (".nsp", ".xci")) or (
+                target_p.is_dir()
+                and not (target_p / "main").is_file()
+                and any(c.suffix.lower() in (".nsp", ".xci") for c in target_p.iterdir() if c.is_file())
             )
+            if needs_unpack:
+                with tempfile.TemporaryDirectory(prefix="nxport_probe_") as td:
+                    log_out = unpack_containers(
+                        [target_p], Path(td), mode="exefs", keys=keys_p, title_keys=tkeys_p, runtime_dir=rt
+                    )
+                    if log_out:
+                        print(log_out)
+                    rep = probe_target(Path(td) / "exefs", rt, romfs_dir=romfs_p)
+                    rep.target = str(target_p)
+            else:
+                rep = probe_target(target_p, rt, romfs_dir=romfs_p)
             print(format_probe_report(rep))
             if args.json_out:
                 out_p = Path(args.json_out).expanduser().resolve()
                 out_p.parent.mkdir(parents=True, exist_ok=True)
                 out_p.write_text(json.dumps(dataclasses.asdict(rep), indent=2), "utf-8")
                 print(f"\nJSON written: {out_p}")
+            return 0
+
+        if args.cmd == "unpack":
+            rt = _runtime_from_args(args.runtime)
+            log_out = unpack_containers(
+                [Path(t).expanduser().resolve() for t in args.targets],
+                Path(args.out).expanduser().resolve(),
+                mode=args.mode,
+                keys=Path(args.keys).expanduser().resolve() if args.keys else None,
+                title_keys=Path(args.title_keys).expanduser().resolve() if args.title_keys else None,
+                title_id=args.title,
+                runtime_dir=rt,
+            )
+            if log_out:
+                print(log_out)
+            print(f"[OK] Unpacked ({args.mode}) -> {Path(args.out).expanduser().resolve()}")
             return 0
 
         if args.cmd == "new":
@@ -135,6 +183,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 workspace_dir=Path(args.workspace).expanduser().resolve() if args.workspace else None,
                 exefs_dir=Path(args.exefs).expanduser().resolve() if args.exefs else None,
                 romfs_dir=Path(args.romfs).expanduser().resolve() if args.romfs else None,
+                keys_path=Path(args.keys).expanduser().resolve() if args.keys else None,
+                title_keys_path=Path(args.title_keys).expanduser().resolve() if args.title_keys else None,
                 package=args.package,
                 engine=args.engine,
                 title_id=args.title_id,

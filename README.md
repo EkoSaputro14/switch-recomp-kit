@@ -6,8 +6,9 @@ Toolkit CLI untuk mempercepat porting game **Nintendo Switch (AArch64)** ke **An
 
 | Perintah | Fungsi |
 |---|---|
-| `nxport env` | Mengecek kesiapan Android SDK, NDK, Build Tools, JDK, Vulkan headers, CMake/Ninja, `libspirvharness.so`, dan `adb`. |
-| `nxport probe <exefs>` | Menganalisis `NSO0`/`main.npdm`: mendeteksi Title ID, Build ID, Engine (`ue4`/`unity`/`generic`), GPU API (`NVN`/`Vulkan`), dan membandingkan import `nn::*` & IPC `main.npdm` terhadap cakupan `NX_HLE` & `svc_*` di runtime. |
+| `nxport env` | Mengecek kesiapan Android SDK, NDK, Build Tools, JDK, Vulkan headers, CMake/Ninja, `nxunpack`, `libspirvharness.so`, dan `adb`. |
+| `nxport probe <target>` | Menganalisis `exefs/`, `NSO0`, atau langsung `.nsp`/`.xci` (otomatis membongkar ExeFS pakai `prod.keys`): mendeteksi Title ID, Build ID, Engine, GPU API, serta celah `NX_HLE` & service IPC. |
+| `nxport unpack <files>` | Mendekripsi dan mengekstrak `.nsp`/`.xci`/Update/DLC (`--mode exefs`, `--mode dlc`, atau `--mode full`) langsung dari PC. |
 | `nxport new <slug>` | Men-generate proyek port baru (`game.cpp` UEFI/UE4 atau Generic POSIX bridge, Launcher Android lengkap + DLC/Mods/Grafis UI, JNI Importer, `AndroidManifest.xml`, `CMakeLists.txt` generik, dan GitHub Actions CI workflow). Bisa standalone (`--output`) maupun multi-game (`--workspace`). |
 | `nxport build <dir>` | Hybrid APK builder (`--mode nce` default atau `--mode recomp`), otomatis compile native libs, Java/DEX, signing keystore, dan `--install` via ADB. |
 | `nxport recomp <exefs> <out>` | Menjalankan static AArch64 -> C++ recompiler (`recomp/`) pada `main` & `sdk` beserta ringkasan coverage `report.txt`. |

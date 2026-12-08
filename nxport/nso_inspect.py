@@ -116,6 +116,7 @@ class ProbeReport:
     ipc_missing: List[str]
     nx_imports_total: int
     nx_imports_covered: int
+    nx_imports_sdk: int
     nx_imports_missing: List[str]
     notes: List[str]
 
@@ -404,13 +405,11 @@ def probe_target(target: Path, runtime_dir: Path, romfs_dir: Optional[Path] = No
     nx_imports = {
         s
         for s in game_imports
-        if s not in sdk_exports and _symbol_group(s) in ("nn::", "nv::", "nvn", "vulkan", "opengl")
-        or (s.startswith("_ZN2nn") and s not in sdk_exports)
-        or (s.startswith("_ZN2nv") and s not in sdk_exports)
-        or (s.startswith("nvn") and s not in sdk_exports)
+        if _symbol_group(s) in ("nn", "nv::", "nvn", "vulkan", "opengl") or _symbol_group(s).startswith("nn::")
     }
     nx_covered = {s for s in nx_imports if s in caps.hle_symbols}
-    nx_missing = sorted(s for s in nx_imports if s not in caps.hle_symbols)
+    nx_sdk = {s for s in nx_imports if s not in nx_covered and s in sdk_exports}
+    nx_missing = sorted(s for s in nx_imports if s not in nx_covered and s not in nx_sdk)
 
     sac = npdm.sac_services if npdm else []
     ipc_cov = [s for s in sac if s in caps.ipc_services]
@@ -456,6 +455,7 @@ def probe_target(target: Path, runtime_dir: Path, romfs_dir: Optional[Path] = No
         ipc_missing=ipc_mis,
         nx_imports_total=len(nx_imports),
         nx_imports_covered=len(nx_covered),
+        nx_imports_sdk=len(nx_sdk),
         nx_imports_missing=nx_missing,
         notes=notes,
     )
@@ -494,10 +494,15 @@ def format_probe_report(r: ProbeReport) -> str:
         if r.ipc_missing:
             lines.append(f"  Missing/stubbed ({len(r.ipc_missing)}): {', '.join(r.ipc_missing)}")
 
-    lines.append(f"\nSwitch HLE Symbols (main vs runtime NX_HLE): {r.nx_imports_covered}/{r.nx_imports_total} covered")
+    lines.append(
+        f"\nSwitch API Symbols ({r.nx_imports_total} imported by game): "
+        f"{r.nx_imports_covered} runtime NX_HLE hooks, "
+        f"{r.nx_imports_sdk} resolved by sdk/subsdk, "
+        f"{len(r.nx_imports_missing)} unresolved"
+    )
     if r.nx_imports_missing:
         by_ns = collections.Counter(_symbol_group(s) for s in r.nx_imports_missing)
-        lines.append("  Missing breakdown: " + ", ".join(f"{ns}={cnt}" for ns, cnt in by_ns.most_common()))
+        lines.append("  Unresolved breakdown: " + ", ".join(f"{ns}={cnt}" for ns, cnt in by_ns.most_common()))
         for s in r.nx_imports_missing[:30]:
             lines.append(f"    - {s}")
         if len(r.nx_imports_missing) > 30:

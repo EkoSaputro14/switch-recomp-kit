@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Dict, Optional
 
 from . import TEMPLATES_DIR
 from .nso_inspect import probe_target
+from .unpack import unpack_containers
 
 CORE_COPY_DIRS = ("android", "docs", "recomp", "runtime", "tests", "third_party", "tools")
 CORE_COPY_FILES = ("CMakeLists.txt", "LICENSE", "THIRD_PARTY_NOTICES.md", ".gitignore", "dev.ps1")
@@ -129,6 +131,8 @@ def scaffold_game(
     workspace_dir: Optional[Path] = None,
     exefs_dir: Optional[Path] = None,
     romfs_dir: Optional[Path] = None,
+    keys_path: Optional[Path] = None,
+    title_keys_path: Optional[Path] = None,
     package: Optional[str] = None,
     engine: str = "auto",
     title_id: Optional[str] = None,
@@ -144,7 +148,24 @@ def scaffold_game(
 
     probe = None
     if exefs_dir is not None:
-        probe = probe_target(exefs_dir, runtime_dir, romfs_dir=romfs_dir)
+        needs_unpack = (exefs_dir.is_file() and exefs_dir.suffix.lower() in (".nsp", ".xci")) or (
+            exefs_dir.is_dir()
+            and not (exefs_dir / "main").is_file()
+            and any(c.suffix.lower() in (".nsp", ".xci") for c in exefs_dir.iterdir() if c.is_file())
+        )
+        if needs_unpack:
+            with tempfile.TemporaryDirectory(prefix="nxport_new_") as td:
+                unpack_containers(
+                    [exefs_dir],
+                    Path(td),
+                    mode="exefs",
+                    keys=keys_path,
+                    title_keys=title_keys_path,
+                    runtime_dir=runtime_dir,
+                )
+                probe = probe_target(Path(td) / "exefs", runtime_dir, romfs_dir=romfs_dir)
+        else:
+            probe = probe_target(exefs_dir, runtime_dir, romfs_dir=romfs_dir)
 
     resolved_tid = (title_id or (probe.title_id if probe else None) or "0100000000010000").upper().removeprefix("0X")
     resolved_bid = (build_id if build_id is not None else (probe.build_id if probe else "") or "").upper()

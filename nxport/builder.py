@@ -142,6 +142,8 @@ def format_env_report(tc: Toolchain, runtime_dir: Path) -> str:
         line("llvm-strip", tc.llvm_strip),
         line("llvm-mc", tc.llvm_mc, "(optional, crash disasm)"),
         line("adb", tc.adb),
+        line("host C++", Path(shutil.which("g++") or shutil.which("clang++")) if (shutil.which("g++") or shutil.which("clang++")) else None, "(for nxport unpack)"),
+        line("nxunpack", (CACHE_DIR / "nxunpack") if (CACHE_DIR / "nxunpack").is_file() else None, "(auto-built on first unpack)"),
         line("dotnet", tc.dotnet, "(optional, CI builds libspirvharness.so)"),
         line("spirvharness", tc.spirv_harness, "(place libspirvharness.so in ~/.cache/nxport/)"),
     ]

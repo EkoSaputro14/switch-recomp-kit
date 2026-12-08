@@ -17,4 +17,4 @@ nxport = "nxport.cli:main"
 include = ["nxport*"]
 
 [tool.setuptools.package-data]
-nxport = ["templates/*"]
+nxport = ["templates/*", "native/*"]
