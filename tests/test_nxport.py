@@ -23,7 +23,7 @@ class TestNxport(unittest.TestCase):
         self.assertEqual(lz4_block_decompress(compressed, 6), b"AAAAAA")
 
     def test_scaffold_no_dnfduel_leakage(self):
-        if not DEFAULT_RUNTIME_DIR.is_dir():
+        if not ((DEFAULT_RUNTIME_DIR / "runtime").is_dir() and (DEFAULT_RUNTIME_DIR / "CMakeLists.txt").is_file()):
             self.skipTest("upstream runtime dir missing")
         with tempfile.TemporaryDirectory() as td:
             out_repo = Path(td) / "testport-android"
@@ -75,7 +75,7 @@ class TestNxport(unittest.TestCase):
 
     def test_probe_dnfduel_if_available(self):
         env_bin = os.environ.get("NXPORT_TEST_MAIN_BIN")
-        if not env_bin or not Path(env_bin).is_file() or not DEFAULT_RUNTIME_DIR.is_dir():
+        if not env_bin or not Path(env_bin).is_file() or not (DEFAULT_RUNTIME_DIR / "runtime").is_dir():
             self.skipTest("NXPORT_TEST_MAIN_BIN or runtime dir unavailable")
         main_bin = Path(env_bin)
         rep = probe_target(main_bin, DEFAULT_RUNTIME_DIR)

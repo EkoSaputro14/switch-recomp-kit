@@ -10,10 +10,7 @@ def _default_runtime_dir() -> Path:
     env = os.environ.get("NXPORT_RUNTIME_DIR")
     if env:
         return Path(env).expanduser()
-    sibling = Path(__file__).resolve().parent.parent.parent / "dnfduel-android"
-    if sibling.is_dir():
-        return sibling
-    return Path.cwd()
+    return Path(__file__).resolve().parent.parent.parent / "dnfduel-android"
 
 
 DEFAULT_RUNTIME_DIR = _default_runtime_dir()

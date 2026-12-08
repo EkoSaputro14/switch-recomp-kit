@@ -12,8 +12,15 @@ jobs:
       matrix:
         python-version: [ "3.11", "3.12" ]
     steps:
-      - name: Checkout repository
+      - name: Checkout switch-recomp-kit
         uses: actions/checkout@v4
+
+      - name: Checkout runtime repo
+        uses: actions/checkout@v4
+        with:
+          repository: EkoSaputro14/dnfduel-android
+          path: _runtime
+          fetch-depth: 1
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
@@ -21,6 +28,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Run unit tests
+        env:
+          NXPORT_RUNTIME_DIR: ${{ github.workspace }}/_runtime
         run: python3 -m unittest discover -s tests -v
 
       - name: Verify CLI entrypoint
