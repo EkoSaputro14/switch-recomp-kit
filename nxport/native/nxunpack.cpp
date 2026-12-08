@@ -49,6 +49,8 @@ int main(int argc, char** argv) {
     int rc = 0;
     if (mode == "exefs") {
         rc = nxi::run_extract_exefs(inputs, opt, err);
+    } else if (mode == "update") {
+        rc = nxi::run_extract_update_overlay(inputs, opt, err);
     } else if (mode == "dlc") {
         std::vector<int> indices;
         rc = nxi::run_import_dlc(inputs, opt, indices, err);
@@ -60,7 +62,7 @@ int main(int argc, char** argv) {
     } else if (mode == "full") {
         rc = nxi::run_import(inputs, opt, err);
     } else {
-        std::fprintf(stderr, "unknown mode: %s (expected exefs, dlc, or full)\n", mode.c_str());
+        std::fprintf(stderr, "unknown mode: %s (expected exefs, update, dlc, or full)\n", mode.c_str());
         for (auto& in : inputs) close(in.fd);
         return 2;
     }

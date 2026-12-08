@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from nxport import DEFAULT_RUNTIME_DIR  # noqa: E402
+from nxport.cli import build_parser  # noqa: E402
 from nxport.doctor import analyze_log_text  # noqa: E402
 from nxport.nso_inspect import lz4_block_decompress, probe_target  # noqa: E402
 from nxport.scaffold import scaffold_game  # noqa: E402
@@ -79,6 +80,10 @@ class TestNxport(unittest.TestCase):
         self.assertEqual(rep.engine, "ue4")
         self.assertIn("NVN", rep.graphics_apis)
         self.assertGreater(rep.nx_imports_total, 50)
+
+    def test_cli_unpack_update_mode(self):
+        args = build_parser().parse_args(["unpack", "upd.nsp", "--out", "/tmp/out", "--mode", "update"])
+        self.assertEqual(args.mode, "update")
 
 
 if __name__ == "__main__":

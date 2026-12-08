@@ -53,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     pu = sub.add_parser("unpack", help="Decrypt and extract Switch .nsp/.xci/Update/DLC using prod.keys")
     pu.add_argument("targets", nargs="+", help="One or more .nsp/.xci files or folders")
     pu.add_argument("--out", required=True, help="Destination output directory")
-    pu.add_argument("--mode", choices=("exefs", "dlc", "full"), default="exefs")
+    pu.add_argument("--mode", choices=("exefs", "update", "dlc", "full"), default="exefs")
     pu.add_argument("--keys", help="Path to prod.keys (auto-detected next to NSP/XCI if omitted)")
     pu.add_argument("--title-keys", help="Optional path to title.keys")
     pu.add_argument("--title", help="Optional hex Title ID filter (e.g. 0100380017D3E000)")
